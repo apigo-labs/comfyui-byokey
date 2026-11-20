@@ -13,6 +13,7 @@ import aiohttp
 import numpy as np
 import torch
 from PIL import Image
+from yarl import URL
 
 logger = logging.getLogger("comfyui_byokey")
 
@@ -61,7 +62,7 @@ def video_from_bytes(video_bytes: bytes):
     return InputImpl.VideoFromFile(BytesIO(video_bytes))
 
 
-async def download_video_output(url: str, headers: dict | None = None, timeout: float = 600.0):
+async def download_video_output(url: str | URL, headers: dict | None = None, timeout: float = 600.0):
     """Download a video from a URL and return it as a ComfyUI VIDEO output object."""
     data = await download_bytes(url, headers=headers, timeout=timeout)
     return video_from_bytes(data)
@@ -206,9 +207,9 @@ async def http_request(
                 return {"_raw": body, "_content_type": resp.headers.get("Content-Type", "")}
 
 
-async def download_bytes(url: str, headers: dict | None = None, timeout: float = 120.0) -> bytes:
+async def download_bytes(url: str | URL, headers: dict | None = None, timeout: float = 120.0) -> bytes:
     """Download raw bytes from a URL (handles ``data:`` URIs too)."""
-    if url.startswith("data:"):
+    if isinstance(url, str) and url.startswith("data:"):
         return base64.b64decode(url.split(",", 1)[1])
     async with aiohttp.ClientSession() as session:
         async with session.get(
@@ -216,7 +217,7 @@ async def download_bytes(url: str, headers: dict | None = None, timeout: float =
             timeout=aiohttp.ClientTimeout(total=timeout),
         ) as resp:
             if resp.status >= 400:
-                raise RuntimeError(f"Download failed (HTTP {resp.status}) for {url[:200]}")
+                raise RuntimeError(f"Download failed (HTTP {resp.status})")
             return await resp.read()
 
 

@@ -1,0 +1,20 @@
+name: Policy checks
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Check policy
+        run: python3.12 scripts/check_policy.py --base 6f2aa13575e774eebaa3e7791fac47d9c3d62a12
+      - name: Test policy checks
+        run: python3.12 -m unittest discover -s tests -p test_policy.py -v

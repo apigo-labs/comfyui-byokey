@@ -1,154 +1,60 @@
-# ComfyUI BYOKey — Bring Your Own Key
+# ComfyUI BYOKey — ApiGo adaptation
 
-**直接用自己的 API Key 调用 AI 服务，支持自定义中转站地址，输入/输出类型与官方节点 100% 兼容。**
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![ComfyUI](https://img.shields.io/badge/ComfyUI-Custom_Node-blue)](https://github.com/comfyanonymous/ComfyUI)
-[![Nodes](https://img.shields.io/badge/Nodes-37-blue)](#node-list)
+Custom ComfyUI nodes for using your own API keys and configurable provider or relay URLs. This repository is an ApiGo adaptation based on [MeteorAndy/comfyui-byokey](https://github.com/MeteorAndy/comfyui-byokey), with upstream history retained. Provider contracts and relay compatibility vary; the node list is not a claim that every provider or workflow has been tested.
 
-ComfyUI 官方 API 节点强制所有请求走 `api.comfy.org` 代理：用户无法使用自己的 API Key，也无法指定第三方中转站。
-
-本项目提供 **37 个轻量替代节点**，覆盖所有主流官方 API 提供商。每个节点都有 `api_key` 和 `base_url` 输入框：
-
-- 填自己的 Key，直连官方 API
-- 改 `base_url`，走第三方中转站（对国内用户尤其重要）
-- **输出类型与官方节点完全一致**（`VIDEO` / `AUDIO` / `IMAGE` / `STRING`），可直接替换官方工作流中的节点
-
-## 与 comfy-api-liberation 的区别
-
-| | comfy-api-liberation | **BYOKey（本项目）** |
-|---|---|---|
-| 实现方式 | Monkey-patch 官方节点的请求 | 独立替代节点 |
-| 自定义 URL | ❌ 不支持（硬编码官方地址） | ✅ 每个节点都有 `base_url` |
-| 中转站支持 | 无 | **完整支持** |
-| 稳定性 | 依赖官方内部实现，升级易失效 | 独立实现，不受官方更新影响 |
-
-## 输出类型对齐官方
-
-本项目的请求/响应格式以 **官方 `comfy_api_nodes/apis/*.py` 的 pydantic 模型 + `Comfy-Org/embedded-docs`** 为基准（官方代理 `api.comfy.org` 对 body 做透明转发，所以官方模型即真实厂商 API 契约）。
-
-| 类型 | 官方 | BYOKey |
-|------|------|--------|
-| 视频 | `VIDEO` | ✅ `VIDEO`（`comfy_api.latest.InputImpl.VideoFromFile`） |
-| 音频 | `AUDIO` | ✅ `AUDIO`（`{"waveform","sample_rate"}`，PyAV 解码） |
-| 图像 | `IMAGE` | ✅ `IMAGE`（torch tensor，BHWC） |
-| 文本 | `STRING` | ✅ `STRING` |
-
-## 安装
+## Install
 
 ```bash
 cd ComfyUI/custom_nodes
-git clone https://github.com/MeteorAndy/comfyui-byokey.git
+git clone https://github.com/apigo-labs/comfyui-byokey.git
 ```
 
-重启 ComfyUI，节点出现在 `api/byokey/...` 分类下。
+Restart ComfyUI. Nodes appear under `api/byokey/...`. The project uses ComfyUI's dependencies (`torch`, `aiohttp`, `PIL`, `numpy`, and `av`). When updating from upstream, preserve and revalidate the local ApiGo changes.
 
-## Node List
+## ApiGo PRE: Seedance text to video
 
-### 文本 / LLM → `STRING`
+1. Store the PRE API key in `~/.config/comfyui-byokey/apigo-pre.key` as plain text, restricting file access to your user. Do not commit the key or share a workflow containing a directly entered key.
+2. Add **BYOKey Seedance 2.0 Text to Video** and set:
 
-| 节点 | 提供商 | Vision |
-|------|--------|--------|
-| BYOKey LLM (OpenAI Compatible) | OpenAI / DeepSeek / 通义千问等 | ✅ |
-| BYOKey Claude (Anthropic) | Anthropic | ✅ |
-| BYOKey Gemini (Google) | Google | ✅ |
-| BYOKey OpenRouter LLM | OpenRouter（200+ 模型） | ✅ |
-| BYOKey ByteDance Seed LLM | ByteDance / Doubao（火山方舟） | ✅ |
-
-### 图像生成 → `IMAGE`
-
-| 节点 | 提供商 |
-|------|--------|
-| BYOKey GPT Image (OpenAI) | OpenAI GPT Image 2 / DALL·E 3 |
-| BYOKey Gemini Image (Google) | Google Gemini / Nano Banana |
-| BYOKey Flux (BFL) | Black Forest Labs Flux Pro |
-| BYOKey Stability AI Image | Stability AI (SD3.5 / Ultra) |
-| BYOKey Grok Image (xAI) | xAI |
-| BYOKey Ideogram Image | Ideogram V3 |
-| BYOKey Recraft Image | Recraft V3 |
-| BYOKey Reve Image | Reve |
-| BYOKey Bria Image | Bria |
-| BYOKey Runway Text to Image | Runway Gen4 Image |
-
-### 图像超分 → `IMAGE`
-
-| 节点 | 提供商 |
-|------|--------|
-| BYOKey Magnific Upscale | Magnific AI |
-| BYOKey WaveSpeed Upscale | WaveSpeed (AuraSR) |
-
-### 视频生成 → `VIDEO`
-
-| 节点 | 提供商 |
-|------|--------|
-| BYOKey Seedance 2.0 Text/Image to Video | ByteDance |
-| BYOKey Kling Text/Image to Video | Kling |
-| BYOKey MiniMax Text/Image to Video | MiniMax / Hailuo |
-| BYOKey Runway Image to Video | Runway Gen4 Turbo |
-| BYOKey Luma Text/Image to Video | Luma Dream Machine |
-| BYOKey Google Veo Video | Google Veo 3 |
-| BYOKey Wan Text/Image to Video | Wan |
-| BYOKey PixVerse Text to Video | PixVerse |
-| BYOKey Vidu Text/Image to Video | Vidu |
-| BYOKey LTXV Text to Video | LTX Video |
-| BYOKey Grok Video (xAI) | xAI |
-| BYOKey Video Gen (Generic) | 任意 submit+poll API |
-
-### 音频 → `AUDIO`
-
-| 节点 | 提供商 |
-|------|--------|
-| BYOKey ElevenLabs TTS | ElevenLabs |
-| BYOKey ElevenLabs Sound Effects | ElevenLabs |
-
-## 使用示例
-
-### 用中转站访问 OpenAI
-
-`base_url` 填你的中转站地址即可（适用于所有节点）：
-
-```
-api_key:  sk-xxxx
-base_url: https://your-proxy.com/v1
-model:    gpt-4o
+```text
+api_key:    @apigo-pre
+base_url:   https://api-pre.apigo.ai/v1/media/compat/byteplus
+model:      Seedance 2.0
+duration:   5
+resolution: 720p
+ratio:      16:9
 ```
 
-### 用 DeepSeek（OpenAI 兼容）
+Enter a prompt and run the node. `@apigo-pre` reads the local key only for the exact PRE base above, optionally with a trailing slash. A real key can still be entered directly. The node appends `/api/v3/contents/generations/tasks`; do not include `/api/v3` in the base URL. The UI choice `Seedance 2.0` maps to `dreamina-seedance-2-0-260128`.
 
-```
-api_key:  sk-your-deepseek-key
+The native request sends top-level `model` and `content`, receives a task `id`, and polls the task endpoint for `status` and `content.video_url`. `expired` is a terminal failure. Video download omits the API bearer token, preserves encoded signed URLs, and does not expose the download URL in HTTP error messages.
+
+PRE text-to-video has been verified; Seedance Fast and image-to-video on PRE have not been verified. Local loopback checks and an earlier real task status/download were checked; this migration did not submit a new paid generation.
+
+## General usage
+
+Each node exposes `api_key` and `base_url`. Choose a base URL and model compatible with the provider or relay; support differs by API. For example, for the OpenAI-compatible LLM node:
+
+```text
+api_key:  sk-your-key
 base_url: https://api.deepseek.com/v1
 model:    deepseek-chat
 ```
 
-### 用通义千问（OpenAI 兼容）
+Other examples include `https://dashscope.aliyuncs.com/compatible-mode/v1` with `qwen-max`, or `https://api.openai.com/v1` with `gpt-image-2` in the GPT Image node. Refer to the provider for credentials, model availability, supported parameters, and charges. Some image-input nodes send inline base64 data URIs; the target API must accept them.
 
-```
-api_key:  sk-xxxx
-base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
-model:    qwen-max
-```
+## Node list
 
-### GPT Image 2 生图
+Output categories are `STRING` for text, `IMAGE` for images, `VIDEO` for video, and `AUDIO` for audio. Actual compatibility depends on the selected API and ComfyUI version.
 
-```
-api_key:  sk-xxxx
-base_url: https://api.openai.com/v1
-model:    gpt-image-2
-size:     1536x1024
-quality:  high
-```
+- Text: OpenAI-compatible LLM, Claude, Gemini, OpenRouter LLM, ByteDance Seed LLM.
+- Image generation: GPT Image, Gemini Image, Flux, Stability AI, Grok, Ideogram, Recraft, Reve, Bria, Runway Text to Image.
+- Upscale: Magnific, WaveSpeed.
+- Video: Seedance 2.0 text/image, Kling text/image, MiniMax text/image, Runway image, Luma text/image, Google Veo, Wan text/image, PixVerse text, Vidu text/image, LTXV text, Grok, Generic Video Gen (submit and poll).
+- Audio: ElevenLabs TTS and Sound Effects.
 
-## 依赖
+## Contributing and license
 
-仅需 ComfyUI 自带的依赖（`torch`、`aiohttp`、`PIL`、`numpy`、`av`），无额外安装。
-
-## 验证与已知限制
-
-- 请求/响应格式、模型 id、参数范围均以官方 `comfy_api_nodes/` 源码与 `Comfy-Org/embedded-docs` 为基准对齐。
-- 直连模式下，需图片输入的节点把图像作为 **inline base64 data URI** 发送（官方走代理时上传到 ComfyAPI 存储）；MiniMax 等 API 原生接受该格式。
-- 部分厂商（如 Bria）官方仅提供 edit 类节点，本项目按其公开 text-to-image endpoint 实现。
-
-## License
-
-MIT
+See [CONTRIBUTING.md](CONTRIBUTING.md) for checks and language rules. Licensed under [MIT](LICENSE), with the upstream copyright retained.

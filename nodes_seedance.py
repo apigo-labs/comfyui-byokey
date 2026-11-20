@@ -18,6 +18,9 @@ Both nodes output a ComfyUI ``VIDEO`` object (never a string path).
 """
 
 import logging
+from pathlib import Path
+
+from yarl import URL
 
 from .utils import (
     download_video_output,
@@ -35,6 +38,8 @@ logger = logging.getLogger("comfyui_byokey")
 # prefix leaves the real vendor path used below. Overridable for relays.
 DEFAULT_BASE_URL = "https://ark.ap-southeast.bytepluses.com"
 TASKS_PATH = "/api/v3/contents/generations/tasks"
+APIGO_BASE_URL = "https://api-pre.apigo.ai/v1/media/compat/byteplus"
+APIGO_KEY_FILE = Path.home() / ".config" / "comfyui-byokey" / "apigo-pre.key"
 
 # Mirrors SEEDANCE_MODELS in the official node.
 MODEL_IDS = {
@@ -57,11 +62,26 @@ RATIO_OPTIONS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"]
 
 # Official TaskStatusResponse.status literals.
 DONE_STATUSES = ["succeeded"]
-FAILED_STATUSES = ["failed", "cancelled"]
+FAILED_STATUSES = ["failed", "cancelled", "expired"]
 
 
-def _auth_headers(api_key: str) -> dict:
-    """Build BytePlus ark auth headers (Bearer token, JSON body)."""
+def _auth_headers(api_key: str, base_url: str) -> dict:
+    """Build Bearer headers, resolving the local alias only for the fixed PRE base.
+
+    ``@apigo-pre`` plus the trusted base reads the local key; another base raises
+    ValueError before reading it. Missing or empty configuration also fails.
+    Literal API keys retain the upstream behavior. The alias keeps the real key
+    out of newly saved workflow and video metadata.
+    """
+    if api_key == "@apigo-pre":
+        if base_url.rstrip("/") != APIGO_BASE_URL:
+            raise ValueError("@apigo-pre 仅可用于已配置的 ApiGo PRE 地址")
+        try:
+            api_key = APIGO_KEY_FILE.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError):
+            raise ValueError("无法读取本机 ApiGo PRE API Key 配置") from None
+        if not api_key:
+            raise ValueError("本机 ApiGo PRE API Key 配置为空")
     return {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -149,9 +169,11 @@ async def _submit_and_wait(
     )
 
     video_url = _extract_video_url(final)
-    # Download via the vendor host with auth headers; the VIDEO object is
-    # constructed from raw bytes (utils.download_video_output).
-    return await download_video_output(video_url, headers=headers)
+    # Output URLs may point to an external CDN, so do not forward the API key.
+    # Preserve ApiGo signature encoding; other relays keep string URL parsing,
+    # including unescaped URLs and data: video URIs.
+    download_url = URL(video_url, encoded=True) if base == APIGO_BASE_URL else video_url
+    return await download_video_output(download_url)
 
 
 class BYOKey_Seedance2_Text2Video:
@@ -166,7 +188,7 @@ class BYOKey_Seedance2_Text2Video:
             "required": {
                 "api_key": (
                     "STRING",
-                    {"default": "", "tooltip": "BytePlus ark API key (Bearer token)."},
+                    {"default": "", "tooltip": "API Key；填写 @apigo-pre 可读取本机配置，避免 Key 写入工作流和视频元数据。"},
                 ),
                 "base_url": (
                     "STRING",
@@ -273,7 +295,7 @@ class BYOKey_Seedance2_Text2Video:
                 f"Supported: {', '.join(allowed)}."
             )
 
-        headers = _auth_headers(api_key)
+        headers = _auth_headers(api_key, base_url)
         content = [{"type": "text", "text": prompt}]
         body = _build_request_body(
             model_id,
@@ -313,7 +335,7 @@ class BYOKey_Seedance2_Image2Video:
             "required": {
                 "api_key": (
                     "STRING",
-                    {"default": "", "tooltip": "BytePlus ark API key (Bearer token)."},
+                    {"default": "", "tooltip": "API Key；填写 @apigo-pre 可读取本机配置，避免 Key 写入工作流和视频元数据。"},
                 ),
                 "base_url": (
                     "STRING",
@@ -432,7 +454,7 @@ class BYOKey_Seedance2_Image2Video:
                 f"Supported: {', '.join(allowed)}."
             )
 
-        headers = _auth_headers(api_key)
+        headers = _auth_headers(api_key, base_url)
 
         # content mirrors the official FLF flow: text + first_frame (+ last_frame).
         content = [
