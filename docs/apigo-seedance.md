@@ -68,6 +68,17 @@ The example selects `seedance_native`. Existing workflows without a protocol val
 
 Preview frames from the earlier ApiGo PRE lighthouse video.
 
+## Production verification (2026-11-27)
+
+Four real Seedance 2.0 (`dreamina-seedance-2-0-260128`) generation jobs ran through ComfyUI MCP against `https://api.apigo.ai`. Each requested 5 seconds at 480p and 16:9. Both image-to-video jobs used the same lighthouse image as the first frame. All four jobs succeeded, and the downloaded MP4s decoded successfully at 864 × 496 pixels and 5.04 seconds.
+
+| `protocol` | Text-to-video | Image-to-video | Billed image-to-video output | Actual image-to-video charge (USD) |
+| --- | --- | --- | ---: | ---: |
+| `apigo` | Succeeded | Succeeded | 50,638 tokens | 0.354466 |
+| `seedance_native` | Succeeded | Succeeded | 50,638 tokens | 0.354466 |
+
+The production call logs and `GET /v1/media/tasks/{task_id}/billing` agreed for both image-to-video jobs. Each bill was finalized and applied `480p_without_video` at USD 7 per million video output tokens with zero free tokens. The actual charge (`chargedAmountUsd`) was USD 0.354466 per job, for a total of **101,276 tokens and USD 0.708932**.
+
 ## Troubleshooting
 
 | Symptom | What to check |
