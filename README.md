@@ -13,25 +13,9 @@ git clone https://github.com/apigo-labs/comfyui-byokey.git
 
 Restart ComfyUI. Nodes appear under `api/byokey/...`. The project uses ComfyUI's dependencies (`torch`, `aiohttp`, `PIL`, `numpy`, and `av`). When updating from upstream, preserve and revalidate the local ApiGo changes.
 
-## ApiGo PRE: Seedance text to video
+## ApiGo: Seedance text to video
 
-1. Store the PRE API key in `~/.config/comfyui-byokey/apigo-pre.key` as plain text, restricting file access to your user. Do not commit the key or share a workflow containing a directly entered key.
-2. Add **BYOKey Seedance 2.0 Text to Video** and set:
-
-```text
-api_key:    @apigo-pre
-base_url:   https://api-pre.apigo.ai/v1/media/compat/byteplus
-model:      Seedance 2.0
-duration:   5
-resolution: 720p
-ratio:      16:9
-```
-
-Enter a prompt and run the node. `@apigo-pre` reads the local key only for the exact PRE base above, optionally with a trailing slash. A real key can still be entered directly. The node appends `/api/v3/contents/generations/tasks`; do not include `/api/v3` in the base URL. The UI choice `Seedance 2.0` maps to `dreamina-seedance-2-0-260128`.
-
-The native request sends top-level `model` and `content`, receives a task `id`, and polls the task endpoint for `status` and `content.video_url`. `expired` is a terminal failure. Video download omits the API bearer token, preserves encoded signed URLs, and does not expose the download URL in HTTP error messages.
-
-PRE text-to-video has been verified; Seedance Fast and image-to-video on PRE have not been verified. Local loopback checks and an earlier real task status/download were checked; this migration did not submit a new paid generation.
+The Seedance text and first/last-frame nodes support ApiGo Media Tasks and BytePlus native compatibility at `https://api.apigo.ai`. The guide includes a five-second workflow and explains how to switch protocols. [ApiGo Seedance user guide](docs/apigo-seedance.md)
 
 ## General usage
 
@@ -52,7 +36,7 @@ Output categories are `STRING` for text, `IMAGE` for images, `VIDEO` for video, 
 - Text: OpenAI-compatible LLM, Claude, Gemini, OpenRouter LLM, ByteDance Seed LLM.
 - Image generation: GPT Image, Gemini Image, Flux, Stability AI, Grok, Ideogram, Recraft, Reve, Bria, Runway Text to Image.
 - Upscale: Magnific, WaveSpeed.
-- Video: Seedance 2.0 text/image, Kling text/image, MiniMax text/image, Runway image, Luma text/image, Google Veo, Wan text/image, PixVerse text, Vidu text/image, LTXV text, Grok, Generic Video Gen (submit and poll).
+- Video: Seedance 2.0 and 2.5 text/image, Kling text/image, MiniMax text/image, Runway image, Luma text/image, Google Veo, Wan text/image, PixVerse text, Vidu text/image, LTXV text, Grok, Generic Video Gen (submit and poll).
 - Audio: ElevenLabs TTS and Sound Effects.
 
 ## Contributing and license

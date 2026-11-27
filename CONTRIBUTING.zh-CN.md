@@ -20,7 +20,7 @@ python3 scripts/check_policy.py --base 6f2aa13575e774eebaa3e7791fac47d9c3d62a12
 python3 -m unittest discover -s tests -p test_policy.py -v
 ```
 
-八项 Seedance loopback 测试需要使用 ComfyUI 的 Python 环境，并将 ComfyUI 加入 `PYTHONPATH`（替换下面的路径）：
+Seedance 测试需要使用 ComfyUI 的 Python 环境，并将 ComfyUI 加入 `PYTHONPATH`（替换下面的路径）：
 
 ```bash
 COMFYUI_ROOT=/absolute/path/to/ComfyUI

@@ -20,7 +20,7 @@ Run the policy regression tests as well:
 python3 -m unittest discover -s tests -p test_policy.py -v
 ```
 
-To run the eight Seedance loopback tests, use a ComfyUI Python environment with ComfyUI on `PYTHONPATH` (replace the path below):
+To run the Seedance tests, use a ComfyUI Python environment with ComfyUI on `PYTHONPATH` (replace the path below):
 
 ```bash
 COMFYUI_ROOT=/absolute/path/to/ComfyUI

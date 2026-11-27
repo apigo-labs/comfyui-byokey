@@ -1,24 +1,8 @@
-"""ByteDance Seedance 2.0 video-generation nodes (bring-your-own-key).
+"""Seedance text and first/last-frame generation via BytePlus or ApiGo."""
 
-Faithfully mirrors the official ComfyUI ByteDance Seedance 2.0 nodes
-(``comfy_api_nodes/nodes_bytedance.py`` + ``comfy_api_nodes/apis/bytedance.py``),
-but calls the BytePlus ark API DIRECTLY using a user-supplied ``api_key`` /
-``base_url`` instead of going through the ComfyOrg proxy.
-
-The official nodes POST to ``/proxy/byteplus/api/v3/contents/generations/tasks``;
-the proxy forwards the body verbatim to the real BytePlus ark endpoint, so the
-official request/response models and the ``/api/v3/contents/generations/tasks``
-path ARE the real vendor contract reproduced here.
-
-* ``BYOKey_Seedance2_Text2Video``  -> ByteDance2TextToVideoNode
-* ``BYOKey_Seedance2_Image2Video`` -> ByteDance2FirstLastFrameNode flow
-                                      (first/last-frame image-to-video)
-
-Both nodes output a ComfyUI ``VIDEO`` object (never a string path).
-"""
-
-import logging
 from pathlib import Path
+from urllib.parse import quote
+from uuid import uuid4
 
 from yarl import URL
 
@@ -31,26 +15,36 @@ from .utils import (
     validate_prompt,
 )
 
-logger = logging.getLogger("comfyui_byokey")
-
-# Real BytePlus ark host. The official proxy path is
-# /proxy/byteplus/api/v3/contents/generations/tasks ; stripping the proxy
-# prefix leaves the real vendor path used below. Overridable for relays.
 DEFAULT_BASE_URL = "https://ark.ap-southeast.bytepluses.com"
 TASKS_PATH = "/api/v3/contents/generations/tasks"
-APIGO_BASE_URL = "https://api-pre.apigo.ai/v1/media/compat/byteplus"
-APIGO_KEY_FILE = Path.home() / ".config" / "comfyui-byokey" / "apigo-pre.key"
+APIGO_TASKS_PATH = "/v1/media/tasks"
+APIGO_COMPAT_PREFIX = "/v1/media/compat/byteplus"
+APIGO_PRO_ORIGIN = "https://api.apigo.ai"
+APIGO_PRE_ORIGIN = "https://api-pre.apigo.ai"
+APIGO_PRO_BASE_URL = f"{APIGO_PRO_ORIGIN}{APIGO_COMPAT_PREFIX}"
+APIGO_PRE_BASE_URL = f"{APIGO_PRE_ORIGIN}{APIGO_COMPAT_PREFIX}"
+APIGO_KEY_DIR = Path.home() / ".config" / "comfyui-byokey"
+API_KEY_TOOLTIP = "填写 @apigo 读取正式环境 Key，填写 @apigo-pre 读取 PRE Key。"
+BASE_URL_TOOLTIP = "Use https://api.apigo.ai for either ApiGo protocol, or enter your provider or relay base URL."
+NATIVE = "seedance_native"
+UNIFIED = "apigo"
+PROTOCOL_INPUT = (
+    [NATIVE, UNIFIED],
+    {"default": NATIVE, "tooltip": "seedance_native uses the BytePlus contract. apigo uses ApiGo Media Tasks."},
+)
+MODEL_TOOLTIP = "ApiGo native compatibility supports 2.0 and 2.5. Use the ApiGo protocol or BytePlus directly for 2.0 Fast."
 
-# Mirrors SEEDANCE_MODELS in the official node.
 MODEL_IDS = {
     "Seedance 2.0": "dreamina-seedance-2-0-260128",
     "Seedance 2.0 Fast": "dreamina-seedance-2-0-fast-260128",
+    "Seedance 2.5": "dreamina-seedance-2-5-260628",
 }
 
 # Resolutions supported per model (official: Fast drops 1080p).
 MODEL_RESOLUTIONS = {
     "Seedance 2.0": ["480p", "720p", "1080p"],
     "Seedance 2.0 Fast": ["480p", "720p"],
+    "Seedance 2.5": ["480p", "720p", "1080p"],
 }
 
 # Union of all supported resolutions for the COMBO widget (validated per-model
@@ -65,23 +59,41 @@ DONE_STATUSES = ["succeeded"]
 FAILED_STATUSES = ["failed", "cancelled", "expired"]
 
 
-def _auth_headers(api_key: str, base_url: str) -> dict:
-    """Build Bearer headers, resolving the local alias only for the fixed PRE base.
+def _apigo_compat_base(base_url: str) -> str | None:
+    """Recognize only the trusted ApiGo origins and their exact relay bases."""
+    base = base_url.strip().rstrip("/")
+    for origin, compat in (
+        (APIGO_PRO_ORIGIN, APIGO_PRO_BASE_URL),
+        (APIGO_PRE_ORIGIN, APIGO_PRE_BASE_URL),
+    ):
+        if base in (origin, compat, f"{compat}/api/v3"):
+            return compat
+    return None
 
-    ``@apigo-pre`` plus the trusted base reads the local key; another base raises
-    ValueError before reading it. Missing or empty configuration also fails.
-    Literal API keys retain the upstream behavior. The alias keeps the real key
-    out of newly saved workflow and video metadata.
+
+def _auth_headers(api_key: str, base_url: str) -> dict:
+    """Build Bearer headers, keeping local keys bound to their ApiGo environment.
+
+    ``@apigo`` at a production base reads ``apigo.key``.
+    ``@apigo-pre`` at a PRE base reads ``apigo-pre.key``. A mismatched
+    base raises ValueError before reading either file. A literal key is used
+    directly.
     """
-    if api_key == "@apigo-pre":
-        if base_url.rstrip("/") != APIGO_BASE_URL:
-            raise ValueError("@apigo-pre 仅可用于已配置的 ApiGo PRE 地址")
+    local_key = {
+        "@apigo": (APIGO_PRO_BASE_URL, "apigo.key"),
+        "@apigo-pre": (APIGO_PRE_BASE_URL, "apigo-pre.key"),
+    }.get(api_key)
+    if local_key is not None:
+        expected_base, filename = local_key
+        if _apigo_compat_base(base_url) != expected_base:
+            raise ValueError(f"{api_key} 仅可用于对应的 ApiGo 地址")
         try:
-            api_key = APIGO_KEY_FILE.read_text(encoding="utf-8").strip()
+            secret = (APIGO_KEY_DIR / filename).read_text(encoding="utf-8").strip()
         except (OSError, UnicodeError):
-            raise ValueError("无法读取本机 ApiGo PRE API Key 配置") from None
-        if not api_key:
-            raise ValueError("本机 ApiGo PRE API Key 配置为空")
+            raise ValueError(f"无法读取 {api_key} 对应的本机 API Key 配置") from None
+        if not secret:
+            raise ValueError(f"{api_key} 对应的本机 API Key 配置为空")
+        api_key = secret
     return {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -115,22 +127,20 @@ def _build_request_body(
     }
 
 
-def _extract_video_url(final: dict) -> str:
-    """Extract the result video URL the way the official node does.
-
-    Official: ``response.content.video_url`` from TaskStatusResponse.
-    """
+def _extract_video_url(final: dict, protocol: str) -> str:
+    """Read the response projection for the protocol used to create the task."""
     error = final.get("error")
     if error:
         code = error.get("code") if isinstance(error, dict) else None
         message = error.get("message") if isinstance(error, dict) else error
         raise RuntimeError(f"Seedance task failed. Code: {code}, message: {message}")
-    content = final.get("content") or {}
+    result = final if protocol == NATIVE else final.get("result")
+    content = result.get("content") if isinstance(result, dict) else None
     if isinstance(content, dict):
         url = content.get("video_url")
-        if url:
+        if isinstance(url, str) and url:
             return url
-    raise RuntimeError(f"No video_url in completed Seedance response: {final}")
+    raise RuntimeError("No video_url in completed Seedance response")
 
 
 async def _submit_and_wait(
@@ -140,20 +150,44 @@ async def _submit_and_wait(
     *,
     poll_interval: int,
     max_wait: int,
+    protocol: str = NATIVE,
 ):
     """Submit a task, poll until done, then download the VIDEO output.
 
     Returns a ComfyUI VIDEO object (utils.download_video_output).
     """
-    base = base_url.rstrip("/")
-    submit_url = f"{base}{TASKS_PATH}"
-    created = await http_request("POST", submit_url, headers, json_data=body)
+    base = base_url.strip().rstrip("/")
+    compat = _apigo_compat_base(base)
+    if protocol == NATIVE:
+        if compat and body["model"] == MODEL_IDS["Seedance 2.0 Fast"]:
+            raise ValueError("ApiGo native compatibility does not support Seedance 2.0 Fast. Select the apigo protocol.")
+        submit_url = f"{compat or base}{TASKS_PATH}"
+        create_headers = headers
+        id_field = "id"
+        done_statuses = DONE_STATUSES
+    elif protocol == UNIFIED:
+        if base == DEFAULT_BASE_URL:
+            raise ValueError("Set base_url to the ApiGo gateway when using the apigo protocol.")
+        if compat:
+            base = compat.removesuffix(APIGO_COMPAT_PREFIX)
+        submit_url = f"{base}{APIGO_TASKS_PATH}"
+        model = body["model"]
+        fields = {name: value for name, value in body.items() if name != "model"}
+        body = {"model": model, "action": "generate.video", "mode": "async", "input": fields}
+        create_headers = {**headers, "Idempotency-Key": uuid4().hex}
+        id_field = "task_id"
+        done_statuses = [*DONE_STATUSES, "partially_succeeded"]
+    else:
+        raise ValueError(f"Unknown Seedance protocol: {protocol}")
 
-    task_id = created.get("id") or (created.get("data") or {}).get("id")
-    if not task_id:
-        raise RuntimeError(f"No task id in Seedance creation response: {created}")
+    created = await http_request("POST", submit_url, create_headers, json_data=body)
+    task_id = created.get(id_field)
+    if protocol == NATIVE and not task_id and isinstance(created.get("data"), dict):
+        task_id = created["data"].get(id_field)
+    if not isinstance(task_id, str) or not task_id or task_id in (".", ".."):
+        raise RuntimeError(f"No valid {id_field} in Seedance creation response")
 
-    status_url = f"{base}{TASKS_PATH}/{task_id}"
+    status_url = f"{submit_url}/{quote(task_id, safe='')}"
 
     async def _poll():
         return await http_request("GET", status_url, headers)
@@ -161,23 +195,24 @@ async def _submit_and_wait(
     final = await poll_until(
         _poll,
         status_of=lambda r: r.get("status"),
-        done_statuses=DONE_STATUSES,
+        done_statuses=done_statuses,
         failed_statuses=FAILED_STATUSES,
         interval=poll_interval,
         max_wait=max_wait,
-        on_fail_message="Seedance generation failed",
+        on_fail_message=f"Seedance task {task_id} failed",
     )
 
-    video_url = _extract_video_url(final)
+    video_url = _extract_video_url(final, protocol)
     # Output URLs may point to an external CDN, so do not forward the API key.
     # Preserve ApiGo signature encoding; other relays keep string URL parsing,
     # including unescaped URLs and data: video URIs.
-    download_url = URL(video_url, encoded=True) if base == APIGO_BASE_URL else video_url
-    return await download_video_output(download_url)
+    if (compat or protocol == UNIFIED) and video_url.startswith(("http://", "https://")):
+        return await download_video_output(URL(video_url, encoded=True))
+    return await download_video_output(video_url)
 
 
 class BYOKey_Seedance2_Text2Video:
-    """ByteDance Seedance 2.0 text-to-video (mirrors ByteDance2TextToVideoNode).
+    """Seedance text-to-video (mirrors ByteDance2TextToVideoNode).
 
     Output type: VIDEO (a ComfyUI video object), exactly like the official node.
     """
@@ -188,20 +223,20 @@ class BYOKey_Seedance2_Text2Video:
             "required": {
                 "api_key": (
                     "STRING",
-                    {"default": "", "tooltip": "API Key；填写 @apigo-pre 可读取本机配置，避免 Key 写入工作流和视频元数据。"},
+                    {"default": "", "tooltip": API_KEY_TOOLTIP},
                 ),
                 "base_url": (
                     "STRING",
                     {
                         "default": DEFAULT_BASE_URL,
-                        "tooltip": "BytePlus ark host. Override for a relay/proxy.",
+                        "tooltip": BASE_URL_TOOLTIP,
                     },
                 ),
                 "model": (
                     list(MODEL_IDS.keys()),
                     {
                         "default": "Seedance 2.0",
-                        "tooltip": "Seedance 2.0 for max quality; Seedance 2.0 Fast for speed.",
+                        "tooltip": MODEL_TOOLTIP,
                     },
                 ),
                 "prompt": (
@@ -261,6 +296,7 @@ class BYOKey_Seedance2_Text2Video:
                     "INT",
                     {"default": 600, "min": 60, "max": 3600, "tooltip": "Max seconds to wait."},
                 ),
+                "protocol": PROTOCOL_INPUT,
             },
         }
 
@@ -268,7 +304,7 @@ class BYOKey_Seedance2_Text2Video:
     RETURN_NAMES = ("video",)
     FUNCTION = "execute"
     CATEGORY = "api/byokey/video"
-    DESCRIPTION = "ByteDance Seedance 2.0 text-to-video generation (bring your own key)."
+    DESCRIPTION = "Seedance text-to-video generation via BytePlus or ApiGo."
 
     def execute(
         self,
@@ -284,6 +320,7 @@ class BYOKey_Seedance2_Text2Video:
         watermark=False,
         poll_interval=9,
         max_wait=600,
+        protocol=NATIVE,
     ):
         validate_prompt(prompt, min_length=1)
         model_id = MODEL_IDS[model]
@@ -315,13 +352,14 @@ class BYOKey_Seedance2_Text2Video:
                 body,
                 poll_interval=poll_interval,
                 max_wait=max_wait,
+                protocol=protocol,
             )
         )
         return (video,)
 
 
 class BYOKey_Seedance2_Image2Video:
-    """ByteDance Seedance 2.0 first/last-frame image-to-video.
+    """Seedance first/last-frame image-to-video.
 
     Mirrors the official ByteDance2FirstLastFrameNode flow: a required first
     frame image plus an optional last frame image guide the generation. Frames
@@ -335,20 +373,20 @@ class BYOKey_Seedance2_Image2Video:
             "required": {
                 "api_key": (
                     "STRING",
-                    {"default": "", "tooltip": "API Key；填写 @apigo-pre 可读取本机配置，避免 Key 写入工作流和视频元数据。"},
+                    {"default": "", "tooltip": API_KEY_TOOLTIP},
                 ),
                 "base_url": (
                     "STRING",
                     {
                         "default": DEFAULT_BASE_URL,
-                        "tooltip": "BytePlus ark host. Override for a relay/proxy.",
+                        "tooltip": BASE_URL_TOOLTIP,
                     },
                 ),
                 "model": (
                     list(MODEL_IDS.keys()),
                     {
                         "default": "Seedance 2.0",
-                        "tooltip": "Seedance 2.0 for max quality; Seedance 2.0 Fast for speed.",
+                        "tooltip": MODEL_TOOLTIP,
                     },
                 ),
                 "prompt": (
@@ -416,6 +454,7 @@ class BYOKey_Seedance2_Image2Video:
                     "INT",
                     {"default": 600, "min": 60, "max": 3600, "tooltip": "Max seconds to wait."},
                 ),
+                "protocol": PROTOCOL_INPUT,
             },
         }
 
@@ -424,7 +463,7 @@ class BYOKey_Seedance2_Image2Video:
     FUNCTION = "execute"
     CATEGORY = "api/byokey/video"
     DESCRIPTION = (
-        "ByteDance Seedance 2.0 first/last-frame image-to-video (bring your own key)."
+        "Seedance first/last-frame image-to-video via BytePlus or ApiGo."
     )
 
     def execute(
@@ -443,6 +482,7 @@ class BYOKey_Seedance2_Image2Video:
         watermark=False,
         poll_interval=9,
         max_wait=600,
+        protocol=NATIVE,
     ):
         validate_prompt(prompt, min_length=1)
         model_id = MODEL_IDS[model]
@@ -492,6 +532,7 @@ class BYOKey_Seedance2_Image2Video:
                 body,
                 poll_interval=poll_interval,
                 max_wait=max_wait,
+                protocol=protocol,
             )
         )
         return (video,)
