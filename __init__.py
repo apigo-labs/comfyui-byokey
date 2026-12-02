@@ -33,6 +33,11 @@ from .nodes_upscale import BYOKey_Magnific
 
 from .nodes_video_gen import BYOKey_VideoGen
 from .nodes_kling import BYOKey_Kling_Text2Video, BYOKey_Kling_Image2Video
+from .nodes_apigo_kling import (
+    BYOKey_ApiGo_Kling_Text2Video,
+    BYOKey_ApiGo_Kling_Image2Video,
+    BYOKey_ApiGo_Kling_OmniVideo,
+)
 from .nodes_minimax import BYOKey_MiniMax_Text2Video, BYOKey_MiniMax_Image2Video
 from .nodes_seedance import BYOKey_Seedance2_Text2Video, BYOKey_Seedance2_Image2Video
 from .nodes_runway import BYOKey_Runway_Image2Video
@@ -71,6 +76,9 @@ NODE_CLASS_MAPPINGS = {
     "BYOKey_VideoGen": BYOKey_VideoGen,
     "BYOKey_Kling_Text2Video": BYOKey_Kling_Text2Video,
     "BYOKey_Kling_Image2Video": BYOKey_Kling_Image2Video,
+    "BYOKey_ApiGo_Kling_Text2Video": BYOKey_ApiGo_Kling_Text2Video,
+    "BYOKey_ApiGo_Kling_Image2Video": BYOKey_ApiGo_Kling_Image2Video,
+    "BYOKey_ApiGo_Kling_OmniVideo": BYOKey_ApiGo_Kling_OmniVideo,
     "BYOKey_MiniMax_Text2Video": BYOKey_MiniMax_Text2Video,
     "BYOKey_MiniMax_Image2Video": BYOKey_MiniMax_Image2Video,
     "BYOKey_Seedance2_Text2Video": BYOKey_Seedance2_Text2Video,
@@ -112,6 +120,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "BYOKey_VideoGen": "BYOKey Video Gen (Generic)",
     "BYOKey_Kling_Text2Video": "BYOKey Kling Text to Video",
     "BYOKey_Kling_Image2Video": "BYOKey Kling Image to Video",
+    "BYOKey_ApiGo_Kling_Text2Video": "BYOKey ApiGo Kling Text to Video",
+    "BYOKey_ApiGo_Kling_Image2Video": "BYOKey ApiGo Kling Image to Video",
+    "BYOKey_ApiGo_Kling_OmniVideo": "BYOKey ApiGo Kling Omni Video",
     "BYOKey_MiniMax_Text2Video": "BYOKey MiniMax Text to Video",
     "BYOKey_MiniMax_Image2Video": "BYOKey MiniMax Image to Video",
     "BYOKey_Seedance2_Text2Video": "BYOKey Seedance 2.0 Text to Video",

@@ -7,6 +7,7 @@ from uuid import uuid4
 from yarl import URL
 
 from .utils import (
+    apigo_bearer_headers,
     download_video_output,
     http_request,
     poll_until,
@@ -79,25 +80,11 @@ def _auth_headers(api_key: str, base_url: str) -> dict:
     base raises ValueError before reading either file. A literal key is used
     directly.
     """
-    local_key = {
-        "@apigo": (APIGO_PRO_BASE_URL, "apigo.key"),
-        "@apigo-pre": (APIGO_PRE_BASE_URL, "apigo-pre.key"),
-    }.get(api_key)
-    if local_key is not None:
-        expected_base, filename = local_key
-        if _apigo_compat_base(base_url) != expected_base:
-            raise ValueError(f"{api_key} 仅可用于对应的 ApiGo 地址")
-        try:
-            secret = (APIGO_KEY_DIR / filename).read_text(encoding="utf-8").strip()
-        except (OSError, UnicodeError):
-            raise ValueError(f"无法读取 {api_key} 对应的本机 API Key 配置") from None
-        if not secret:
-            raise ValueError(f"{api_key} 对应的本机 API Key 配置为空")
-        api_key = secret
-    return {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
+    environment = {
+        APIGO_PRO_BASE_URL: "production",
+        APIGO_PRE_BASE_URL: "pre",
+    }.get(_apigo_compat_base(base_url))
+    return apigo_bearer_headers(api_key, environment, APIGO_KEY_DIR)
 
 
 def _build_request_body(

@@ -161,6 +161,26 @@ def validate_prompt(prompt: str, *, min_length: int = 1, strip: bool = True) -> 
     return prompt
 
 
+def apigo_bearer_headers(api_key, environment, key_dir):
+    """Resolve a local ApiGo key only after its endpoint matches the requested environment."""
+    local_key = {
+        "@apigo": ("production", "apigo.key"),
+        "@apigo-pre": ("pre", "apigo-pre.key"),
+    }.get(api_key)
+    if local_key is not None:
+        expected_environment, filename = local_key
+        if environment != expected_environment:
+            raise ValueError(f"{api_key} 仅可用于对应的 ApiGo 地址")
+        try:
+            secret = (key_dir / filename).read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError):
+            raise ValueError(f"无法读取 {api_key} 对应的本机 API Key 配置") from None
+        if not secret:
+            raise ValueError(f"{api_key} 对应的本机 API Key 配置为空")
+        api_key = secret
+    return {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+
+
 # --------------------------------------------------------------------------- #
 # Async + HTTP                                                                #
 # --------------------------------------------------------------------------- #
