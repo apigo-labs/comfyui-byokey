@@ -1,6 +1,7 @@
 """Kling video nodes for the ApiGo Media Tasks and Kling compatibility APIs."""
 
 import asyncio
+import logging
 import math
 import re
 from pathlib import Path
@@ -31,6 +32,7 @@ _SAFE_IDENTIFIER = re.compile(r"[A-Za-z0-9_.:-]{1,256}")
 _PENDING_STATES = {"accepted", "pending", "queued", "running", "submitted", "processing"}
 _SUCCEEDED_STATES = {"succeeded", "partially_succeeded"}
 _FAILED_STATES = {"failed", "cancelled", "expired"}
+_LOGGER = logging.getLogger(__name__)
 
 
 def _http_parts(value):
@@ -59,6 +61,18 @@ def _origin(base_url):
     if parts is None or "?" in base or parts.path not in ("", KLING_COMPAT_PREFIX):
         raise ValueError("Use an HTTP(S) ApiGo gateway origin or its Kling compatibility base URL.")
     return base.removesuffix(KLING_COMPAT_PREFIX)
+
+
+def _callback_url(value):
+    if not isinstance(value, str):
+        raise ValueError("The callback URL must be a string.")
+    value = value.strip()
+    if not value:
+        return ""
+    parts = _http_parts(value)
+    if len(value) > 2048 or not value.startswith("https://") or parts is None or parts.scheme != "https":
+        raise ValueError("Use an HTTPS callback URL of up to 2048 characters without credentials or a fragment.")
+    return value
 
 
 def _model_alias(model):
@@ -229,7 +243,7 @@ def _metadata(value):
 
 
 async def _submit_and_wait(origin, headers, model, protocol, operation, contents, settings, *,
-                           poll_interval, max_wait, idempotency_key, external_task_id):
+                           poll_interval, max_wait, idempotency_key, external_task_id, callback_url):
     """Create once, query the matching API, and deliver the first downloadable video output."""
     compatibility = protocol == KLING_COMPAT
     create_headers = {**headers, "Idempotency-Key": idempotency_key}
@@ -241,8 +255,13 @@ async def _submit_and_wait(origin, headers, model, protocol, operation, contents
             body["prompt"] = contents[0]["text"]
         else:
             body["contents"] = contents
+        options = {}
         if external_task_id:
-            body["options"] = {"external_task_id": external_task_id}
+            options["external_task_id"] = external_task_id
+        if callback_url:
+            options["callback_url"] = callback_url
+        if options:
+            body["options"] = options
     else:
         create_url = f"{origin}{APIGO_TASKS_PATH}"
         edit = any(content["type"] == "base_video" for content in contents)
@@ -252,6 +271,8 @@ async def _submit_and_wait(origin, headers, model, protocol, operation, contents
             "mode": "async",
             "input": {"contents": contents, "settings": settings},
         }
+        if callback_url:
+            body["callback_url"] = callback_url
 
     async with aiohttp.ClientSession() as session:
         creation, request_id = await _request_json(session, "POST", create_url, create_headers, body=body, timeout=300)
@@ -259,6 +280,7 @@ async def _submit_and_wait(origin, headers, model, protocol, operation, contents
         task_id = _identifier(task.get("id" if compatibility else "task_id"))
         if task_id is None:
             raise _api_error("creation response did not include a valid task ID", request_id=request_id)
+        _LOGGER.info("ApiGo Kling task accepted: task_id=%s", task_id)
         encoded_id = quote(task_id, safe="")
         query_url = f"{compat_base}/tasks?task_ids={encoded_id}" if compatibility else f"{create_url}/{encoded_id}"
         task, request_id = await _poll_task(
@@ -276,7 +298,7 @@ async def _submit_and_wait(origin, headers, model, protocol, operation, contents
 
 
 def _run(api_key, base_url, model, protocol, operation, contents, settings, *,
-         poll_interval, max_wait, idempotency_key, external_task_id):
+         poll_interval, max_wait, idempotency_key, external_task_id, callback_url):
     if protocol not in (KLING_COMPAT, UNIFIED):
         raise ValueError("Select the kling_compat or apigo protocol.")
     if not (math.isfinite(poll_interval) and poll_interval > 0 and math.isfinite(max_wait) and max_wait > 0):
@@ -288,6 +310,7 @@ def _run(api_key, base_url, model, protocol, operation, contents, settings, *,
     if external_task_id and protocol == UNIFIED:
         raise ValueError("External task IDs require kling_compat. Use an idempotency key with apigo.")
 
+    callback_url = _callback_url(callback_url)
     origin = _origin(base_url)
     alias = _model_alias(model)
     if not api_key.strip():
@@ -298,6 +321,7 @@ def _run(api_key, base_url, model, protocol, operation, contents, settings, *,
         origin, headers, alias, protocol, operation, contents, settings,
         poll_interval=poll_interval, max_wait=max_wait,
         idempotency_key=idempotency_key or uuid4().hex, external_task_id=external_task_id,
+        callback_url=callback_url,
     ))
 
 
@@ -319,6 +343,7 @@ def _input_types(required=None, optional=None):
             "max_wait": ("INT", {"default": 600, "min": 1, "max": 3600, "tooltip": "Maximum seconds to wait for a terminal task state."}),
             "idempotency_key": ("STRING", {"default": "", "tooltip": "Reuse a key for the same order. Leave empty to generate a new key for this execution."}),
             "external_task_id": ("STRING", {"default": "", "tooltip": "Optional order ID for Kling compatibility tasks."}),
+            "callback_url": ("STRING", {"default": "", "tooltip": "Optional HTTPS callback URL without credentials or a fragment."}),
             **(optional or {}),
         },
     }
@@ -342,13 +367,13 @@ class BYOKey_ApiGo_Kling_Text2Video(_ApiGoKlingNode):
 
     def execute(self, api_key, base_url, model, prompt, *, duration=5, resolution="", dynamic_range="default",
                 protocol=KLING_COMPAT, poll_interval=10, max_wait=600, idempotency_key="", external_task_id="",
-                aspect_ratio=""):
+                callback_url="", aspect_ratio=""):
         contents = [{"type": "prompt", "text": validate_prompt(prompt)}]
         return _run(
             api_key, base_url, model, protocol, "text-to-video", contents,
             _settings(duration, resolution, dynamic_range, aspect_ratio=aspect_ratio),
             poll_interval=poll_interval, max_wait=max_wait,
-            idempotency_key=idempotency_key, external_task_id=external_task_id,
+            idempotency_key=idempotency_key, external_task_id=external_task_id, callback_url=callback_url,
         )
 
 
@@ -369,7 +394,7 @@ class BYOKey_ApiGo_Kling_Image2Video(_ApiGoKlingNode):
 
     def execute(self, api_key, base_url, model, prompt, first_frame, *, duration=5, resolution="", dynamic_range="default",
                 protocol=KLING_COMPAT, poll_interval=10, max_wait=600, idempotency_key="", external_task_id="",
-                middle_frames=None, last_frame=None):
+                callback_url="", middle_frames=None, last_frame=None):
         contents = [
             {"type": "prompt", "text": validate_prompt(prompt)},
             _image_content(first_frame, "first_frame"),
@@ -381,7 +406,7 @@ class BYOKey_ApiGo_Kling_Image2Video(_ApiGoKlingNode):
             api_key, base_url, model, protocol, "image-to-video", contents,
             _settings(duration, resolution, dynamic_range),
             poll_interval=poll_interval, max_wait=max_wait,
-            idempotency_key=idempotency_key, external_task_id=external_task_id,
+            idempotency_key=idempotency_key, external_task_id=external_task_id, callback_url=callback_url,
         )
 
 
@@ -402,7 +427,7 @@ class BYOKey_ApiGo_Kling_OmniVideo(_ApiGoKlingNode):
 
     def execute(self, api_key, base_url, model, prompt, *, duration=5, resolution="", dynamic_range="default",
                 protocol=KLING_COMPAT, poll_interval=10, max_wait=600, idempotency_key="", external_task_id="",
-                reference_images=None, reference_video_url="", base_video_url="", aspect_ratio="", audio="default"):
+                callback_url="", reference_images=None, reference_video_url="", base_video_url="", aspect_ratio="", audio="default"):
         contents = [
             {"type": "prompt", "text": validate_prompt(prompt)},
             *_image_contents(reference_images, "refer_image", "image"),
@@ -419,5 +444,5 @@ class BYOKey_ApiGo_Kling_OmniVideo(_ApiGoKlingNode):
             api_key, base_url, model, protocol, "omni-video", contents,
             _settings(duration, resolution, dynamic_range, aspect_ratio=aspect_ratio, audio=audio),
             poll_interval=poll_interval, max_wait=max_wait,
-            idempotency_key=idempotency_key, external_task_id=external_task_id,
+            idempotency_key=idempotency_key, external_task_id=external_task_id, callback_url=callback_url,
         )

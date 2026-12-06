@@ -169,6 +169,74 @@ class KlingRelayContract(unittest.IsolatedAsyncioTestCase):
                 })
                 self.assertEqual(self.events[1]["path"], "/v1/media/tasks/" + TASK_ID)
 
+    async def test_callback_url_is_sent_in_each_protocol_for_every_node(self):
+        callback = "https://callbacks.example.test/events?token=fixture%2Ftoken"
+        frame = torch.zeros((1, 8, 8, 3))
+        for cls, inputs in (
+            (nodes.BYOKey_ApiGo_Kling_Text2Video, {}),
+            (nodes.BYOKey_ApiGo_Kling_Image2Video, {"first_frame": frame}),
+            (nodes.BYOKey_ApiGo_Kling_OmniVideo, {}),
+        ):
+            for protocol in ("kling_compat", "apigo"):
+                with self.subTest(node=cls.__name__, protocol=protocol):
+                    self.events.clear()
+                    options = {}
+                    if protocol == "kling_compat" and cls is nodes.BYOKey_ApiGo_Kling_Text2Video:
+                        options["external_task_id"] = "external-order"
+                    await self.execute(cls, protocol=protocol, callback_url=callback, **inputs, **options)
+                    body = self.events[0]["body"]
+                    if protocol == "kling_compat":
+                        self.assertNotIn("callback_url", body)
+                        self.assertEqual(body["options"], {**options, "callback_url": callback})
+                    else:
+                        self.assertEqual(body["callback_url"], callback)
+                        self.assertNotIn("callback_url", body["input"])
+                    self.assertEqual([event["method"] for event in self.events], ["POST", "GET", "MEDIA"])
+
+    async def test_empty_callback_is_omitted_and_maximum_length_is_accepted(self):
+        for protocol in ("kling_compat", "apigo"):
+            for callback in ("", "  "):
+                with self.subTest(protocol=protocol, callback=callback):
+                    self.events.clear()
+                    await self.execute(nodes.BYOKey_ApiGo_Kling_Text2Video, protocol=protocol, callback_url=callback)
+                    body = self.events[0]["body"]
+                    self.assertNotIn("callback_url", body)
+                    self.assertNotIn("options", body)
+        prefix = "https://example.test/"
+        callback = prefix + "a" * (2048 - len(prefix))
+        self.events.clear()
+        await self.execute(nodes.BYOKey_ApiGo_Kling_Text2Video, protocol="apigo", callback_url=callback)
+        self.assertEqual(self.events[0]["body"]["callback_url"], callback)
+
+    async def test_invalid_callback_is_rejected_before_creation(self):
+        invalid = (
+            "http://example.test/callback", "HTTPS://example.test/callback",
+            "https://user:password@example.test/callback", "https://example.test/callback#fragment",
+            "https:///callback", "https://example.test/callback?query=a b",
+            "https://example.test/" + "a" * 2048, None,
+        )
+        for protocol in ("kling_compat", "apigo"):
+            for callback in invalid:
+                with self.subTest(protocol=protocol, callback_type=type(callback).__name__):
+                    self.events.clear()
+                    with self.assertRaises(ValueError) as error:
+                        await self.execute(nodes.BYOKey_ApiGo_Kling_Text2Video, protocol=protocol, callback_url=callback)
+                    self.assertNotIn("password", str(error.exception))
+                    self.assertEqual(self.events, [])
+
+    async def test_accepted_task_id_is_logged_before_a_task_failure(self):
+        self.status = "failed"
+        callback = "https://callbacks.example.test/events?token=fixture%2Ftoken"
+        with self.assertLogs(nodes.__name__, level="INFO") as captured:
+            with self.assertRaises(RuntimeError) as error:
+                await self.execute(nodes.BYOKey_ApiGo_Kling_Text2Video, callback_url=callback)
+        self.assertIn("task_id=" + TASK_ID, str(error.exception))
+        self.assertEqual(captured.output, [
+            f"INFO:{nodes.__name__}:ApiGo Kling task accepted: task_id={TASK_ID}",
+        ])
+        self.assertNotIn(DUMMY_KEY, captured.output[0])
+        self.assertNotIn(callback, captured.output[0])
+
     async def test_keyframes_on_both_protocols(self):
         frame = torch.zeros((1, 8, 8, 3))
         middle = torch.zeros((2, 8, 8, 3))
@@ -251,6 +319,7 @@ class KlingRelayContract(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(cls.RETURN_TYPES, ("VIDEO", "STRING", "STRING", "STRING"))
                 self.assertEqual(cls.RETURN_NAMES, ("video", "video_id", "duration", "task_id"))
                 self.assertEqual(cls.FUNCTION, "execute")
+                self.assertEqual(cls.INPUT_TYPES()["optional"]["callback_url"][1]["default"], "")
 
 
 if __name__ == "__main__":

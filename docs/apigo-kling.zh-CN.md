@@ -55,6 +55,8 @@ chmod 600 "$HOME/.config/comfyui-byokey/apigo-pre.key"
 
 Kling 兼容任务也可以按调用方提供的订单 ID 查询：`GET /v1/media/compat/kling/tasks?external_task_ids={external_id}`。节点会提交一次请求，轮询任务，下载生成完成的视频，并输出 `VIDEO`、`video_id`、`duration` 和 `task_id`。
 
+创建响应返回有效任务 ID 后，节点会在轮询前以 INFO 级别记录该 ID。任务或下载出错时，如果已经取得任务 ID，错误信息中也会包含该 ID。如果创建响应在节点收到 ID 前丢失，请先使用已保存的外部 ID 或幂等键调查原请求，再考虑重新排队。
+
 ## 4. 选择节点并填写输入
 
 三个节点都需要 `prompt`。通用设置如下：
@@ -66,6 +68,9 @@ Kling 兼容任务也可以按调用方提供的订单 ID 查询：`GET /v1/medi
 | `dynamic_range` | `default` | 可选 `default`、`sdr` 或 `hdr`；`default` 不发送覆盖设置。 |
 | `aspect_ratio` | 有该输入时为空白 | 文生和 Omni 可选此项。图生比例随首帧。 |
 | `audio` | `default` | 仅 Omni 提供：`default`、`native` 或 `original`。选择 `original` 时必须提供视频输入。 |
+| `callback_url` | 空白 | 可选的 HTTPS 回调地址，最多 2048 个字符，不能包含凭据或 fragment。留空时不发送该字段。 |
+
+统一协议将 `callback_url` 放在请求顶层；Kling 兼容协议将其放在 `options.callback_url`。ApiGo 网关必须能够访问回调地址。节点仍会轮询结果；节点完成本身不能证明回调已送达。工作流可能保存回调地址及其查询参数。
 
 | 节点 | 图像/视频输入 | 说明 |
 | --- | --- | --- |

@@ -55,6 +55,8 @@ The `protocol` input defaults to `kling_compat`. Select `apigo` to use the unifi
 
 For Kling compatibility tasks, ApiGo also supports lookup by the caller-supplied order ID: `GET /v1/media/compat/kling/tasks?external_task_ids={external_id}`. The node submits once, polls the task, downloads the completed video, and returns `VIDEO`, `video_id`, `duration`, and `task_id`.
 
+Once the create response supplies a valid task ID, the node logs that ID at INFO level before polling. A task or download error also includes the ID when it is known. If the create response is lost before the node receives an ID, use the saved external ID or idempotency key to investigate the original request before requeueing it.
+
 ## 4. Choose a node and set its inputs
 
 All three nodes require `prompt`. Their common settings are:
@@ -66,6 +68,9 @@ All three nodes require `prompt`. Their common settings are:
 | `dynamic_range` | `default` | Choose `default`, `sdr`, or `hdr`. `default` omits the override. |
 | `aspect_ratio` | Empty where available | Optional on text-to-video and Omni. Image-to-video follows the first frame. |
 | `audio` | `default` | Omni only: `default`, `native`, or `original`. `original` requires a video input. |
+| `callback_url` | Empty | Optional HTTPS callback URL, up to 2048 characters, without credentials or a fragment. Empty omits the field. |
+
+The unified protocol sends `callback_url` at the request top level; Kling compatibility sends it in `options.callback_url`. The callback endpoint must be reachable by the ApiGo gateway. The node still polls for the result; a completed node does not itself confirm callback delivery. A workflow may save the callback URL, including any query parameters.
 
 | Node | Image/video inputs | Notes |
 | --- | --- | --- |
