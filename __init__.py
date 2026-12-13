@@ -45,6 +45,7 @@ from .nodes_luma import BYOKey_Luma_Text2Video, BYOKey_Luma_Image2Video
 from .nodes_pixverse import BYOKey_PixVerse_Text2Video
 from .nodes_vidu import BYOKey_Vidu_Text2Video, BYOKey_Vidu_Image2Video
 from .nodes_veo import BYOKey_Veo
+from .nodes_apigo_wan import BYOKey_ApiGo_Wan_Video
 from .nodes_wan import BYOKey_Wan_Text2Video, BYOKey_Wan_Image2Video
 from .nodes_ltxv import BYOKey_LTXV_Text2Video
 from .nodes_grok import BYOKey_Grok_Video
@@ -90,6 +91,7 @@ NODE_CLASS_MAPPINGS = {
     "BYOKey_Vidu_Text2Video": BYOKey_Vidu_Text2Video,
     "BYOKey_Vidu_Image2Video": BYOKey_Vidu_Image2Video,
     "BYOKey_Veo": BYOKey_Veo,
+    "BYOKey_ApiGo_Wan_Video": BYOKey_ApiGo_Wan_Video,
     "BYOKey_Wan_Text2Video": BYOKey_Wan_Text2Video,
     "BYOKey_Wan_Image2Video": BYOKey_Wan_Image2Video,
     "BYOKey_LTXV_Text2Video": BYOKey_LTXV_Text2Video,
@@ -134,6 +136,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "BYOKey_Vidu_Text2Video": "BYOKey Vidu Text to Video",
     "BYOKey_Vidu_Image2Video": "BYOKey Vidu Image to Video",
     "BYOKey_Veo": "BYOKey Google Veo Video",
+    "BYOKey_ApiGo_Wan_Video": "BYOKey ApiGo Aliyun Video (HappyWan / Wan 3.0)",
     "BYOKey_Wan_Text2Video": "BYOKey Wan Text to Video",
     "BYOKey_Wan_Image2Video": "BYOKey Wan Image to Video",
     "BYOKey_LTXV_Text2Video": "BYOKey LTXV Text to Video",

@@ -21,6 +21,10 @@ The Seedance text and first/last-frame nodes support ApiGo Media Tasks and ByteP
 
 The ApiGo Kling text-to-video, image-to-video, and Omni nodes use a public model code available to your ApiGo key. They default to the Kling compatibility protocol and can use unified Media Tasks. These `BYOKey ApiGo Kling ...` nodes are separate from the existing direct `BYOKey Kling ...` nodes. See the [ApiGo Kling guide](docs/apigo-kling.md).
 
+## Aliyun HappyWan and Wan 3.0 video via ApiGo
+
+The `BYOKey ApiGo Aliyun Video (HappyWan / Wan 3.0)` node uses ApiGo's unified Media Tasks API for four HappyWan and Wan 3.0 model codes. It is separate from the existing direct Wan nodes. See the [ApiGo Aliyun video guide](docs/apigo-wan.md).
+
 ## General usage
 
 Each node exposes `api_key` and `base_url`. Choose a base URL and model compatible with the provider or relay; support differs by API. For example, for the OpenAI-compatible LLM node:
@@ -40,7 +44,7 @@ Output categories are `STRING` for text, `IMAGE` for images, `VIDEO` for video, 
 - Text: OpenAI-compatible LLM, Claude, Gemini, OpenRouter LLM, ByteDance Seed LLM.
 - Image generation: GPT Image, Gemini Image, Flux, Stability AI, Grok, Ideogram, Recraft, Reve, Bria, Runway Text to Image.
 - Upscale: Magnific, WaveSpeed.
-- Video: Seedance 2.0 and 2.5 text/image, Kling direct text/image and ApiGo Kling text/image/Omni, MiniMax text/image, Runway image, Luma text/image, Google Veo, Wan text/image, PixVerse text, Vidu text/image, LTXV text, Grok, Generic Video Gen (submit and poll).
+- Video: Seedance 2.0 and 2.5 text/image, Kling direct text/image and ApiGo Kling text/image/Omni, ApiGo Aliyun HappyWan/Wan 3.0, MiniMax text/image, Runway image, Luma text/image, Google Veo, Wan text/image, PixVerse text, Vidu text/image, LTXV text, Grok, Generic Video Gen (submit and poll).
 - Audio: ElevenLabs TTS and Sound Effects.
 
 ## Contributing and license

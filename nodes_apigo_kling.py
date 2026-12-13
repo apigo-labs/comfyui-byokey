@@ -3,14 +3,22 @@
 import asyncio
 import logging
 import math
-import re
-from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 from uuid import uuid4
 
 import aiohttp
 from yarl import URL
 
+from .apigo import (
+    APIGO_KEY_DIR,
+    APIGO_PRE_ORIGIN,
+    APIGO_PRO_ORIGIN,
+    APIGO_TASKS_PATH,
+    IDEMPOTENCY_KEY,
+    callback_url as _callback_url,
+    http_parts,
+    identifier,
+)
 from .utils import (
     apigo_bearer_headers,
     download_video_output,
@@ -19,60 +27,22 @@ from .utils import (
     validate_prompt,
 )
 
-APIGO_PRO_ORIGIN = "https://api.apigo.ai"
-APIGO_PRE_ORIGIN = "https://api-pre.apigo.ai"
-APIGO_KEY_DIR = Path.home() / ".config" / "comfyui-byokey"
-APIGO_TASKS_PATH = "/v1/media/tasks"
 KLING_COMPAT_PREFIX = "/v1/media/compat/kling"
 KLING_COMPAT = "kling_compat"
 UNIFIED = "apigo"
 
-_IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
-_SAFE_IDENTIFIER = re.compile(r"[A-Za-z0-9_.:-]{1,256}")
 _PENDING_STATES = {"accepted", "pending", "queued", "running", "submitted", "processing"}
 _SUCCEEDED_STATES = {"succeeded", "partially_succeeded"}
 _FAILED_STATES = {"failed", "cancelled", "expired"}
 _LOGGER = logging.getLogger(__name__)
 
 
-def _http_parts(value):
-    if not isinstance(value, str) or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in value):
-        return None
-    try:
-        parts = urlsplit(value)
-        parts.port
-    except ValueError:
-        return None
-    if (
-        parts.scheme in ("https", "http")
-        and parts.hostname
-        and parts.username is None
-        and parts.password is None
-        and "#" not in value
-        and "\\" not in parts.netloc
-    ):
-        return parts
-    return None
-
-
 def _origin(base_url):
     base = (base_url.strip() or APIGO_PRO_ORIGIN).rstrip("/")
-    parts = _http_parts(base)
+    parts = http_parts(base)
     if parts is None or "?" in base or parts.path not in ("", KLING_COMPAT_PREFIX):
         raise ValueError("Use an HTTP(S) ApiGo gateway origin or its Kling compatibility base URL.")
     return base.removesuffix(KLING_COMPAT_PREFIX)
-
-
-def _callback_url(value):
-    if not isinstance(value, str):
-        raise ValueError("The callback URL must be a string.")
-    value = value.strip()
-    if not value:
-        return ""
-    parts = _http_parts(value)
-    if len(value) > 2048 or not value.startswith("https://") or parts is None or parts.scheme != "https":
-        raise ValueError("Use an HTTPS callback URL of up to 2048 characters without credentials or a fragment.")
-    return value
 
 
 def _model_alias(model):
@@ -121,24 +91,18 @@ def _image_contents(images, kind, id_prefix):
 
 
 def _video_content(value, kind, content_id):
-    if _http_parts(value) is None:
+    if http_parts(value) is None:
         raise ValueError(f"Use a public HTTP(S) URL without credentials or a fragment for {kind}.")
     return {"type": kind, "id": content_id, "url": value}
 
 
-def _identifier(value):
-    if isinstance(value, str) and _SAFE_IDENTIFIER.fullmatch(value) and value not in (".", ".."):
-        return value
-    return None
-
-
 def _api_error(message, *, task_id=None, request_id=None, code=None):
     fields = []
-    if _identifier(task_id):
+    if identifier(task_id):
         fields.append(f"task_id={task_id}")
-    if _identifier(request_id):
+    if identifier(request_id):
         fields.append(f"request_id={request_id}")
-    if type(code) is int or _identifier(code):
+    if type(code) is int or identifier(code):
         fields.append(f"code={code}")
     context = f" ({', '.join(fields)})" if fields else ""
     return RuntimeError(f"ApiGo Kling {message}{context}.")
@@ -160,13 +124,13 @@ async def _request_json(session, method, url, headers, *, body=None, timeout, ta
             method, URL(url, encoded=True), headers=headers, json=body,
             allow_redirects=False, timeout=aiohttp.ClientTimeout(total=timeout),
         ) as response:
-            request_id = _identifier(response.headers.get("x-apigo-request-id"))
+            request_id = identifier(response.headers.get("x-apigo-request-id"))
             try:
                 payload = await response.json(content_type=None)
             except ValueError:
                 payload = None
             if isinstance(payload, dict):
-                request_id = _identifier(payload.get("request_id")) or request_id
+                request_id = identifier(payload.get("request_id")) or request_id
             if not 200 <= response.status < 300:
                 code = _error_code(payload) if isinstance(payload, dict) else None
                 raise _api_error(
@@ -233,7 +197,7 @@ def _extract_video(task, *, compatibility, task_id, request_id):
         outputs = item.get("outputs") if isinstance(item, dict) else None
         if isinstance(outputs, list):
             for output in outputs:
-                if isinstance(output, dict) and output.get("type") == "video" and _http_parts(output.get("url")):
+                if isinstance(output, dict) and output.get("type") == "video" and http_parts(output.get("url")):
                     return output
     raise _api_error("task finished without a valid video output", task_id=task_id, request_id=request_id)
 
@@ -277,7 +241,7 @@ async def _submit_and_wait(origin, headers, model, protocol, operation, contents
     async with aiohttp.ClientSession() as session:
         creation, request_id = await _request_json(session, "POST", create_url, create_headers, body=body, timeout=300)
         task = _task_from_response(creation, request_id, compatibility=compatibility)
-        task_id = _identifier(task.get("id" if compatibility else "task_id"))
+        task_id = identifier(task.get("id" if compatibility else "task_id"))
         if task_id is None:
             raise _api_error("creation response did not include a valid task ID", request_id=request_id)
         _LOGGER.info("ApiGo Kling task accepted: task_id=%s", task_id)
@@ -303,7 +267,7 @@ def _run(api_key, base_url, model, protocol, operation, contents, settings, *,
         raise ValueError("Select the kling_compat or apigo protocol.")
     if not (math.isfinite(poll_interval) and poll_interval > 0 and math.isfinite(max_wait) and max_wait > 0):
         raise ValueError("Polling interval and maximum wait must be positive, finite values.")
-    if idempotency_key and not _IDEMPOTENCY_KEY.fullmatch(idempotency_key):
+    if idempotency_key and not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
         raise ValueError("Idempotency keys must be 1–128 ASCII letters, digits, or characters from -_.:.")
     if external_task_id is not None and not isinstance(external_task_id, str):
         raise ValueError("The external task ID must be a string.")

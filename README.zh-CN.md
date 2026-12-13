@@ -21,6 +21,10 @@ Seedance 文生视频和首尾帧图生视频节点可在 `https://api.apigo.ai`
 
 ApiGo Kling 文生、图生和 Omni 节点使用当前 ApiGo Key 可用的公开模型代码，默认选择 Kling 兼容协议，也可使用 Media Tasks 统一协议。`BYOKey ApiGo Kling ...` 节点与现有直接调用 Kling 的 `BYOKey Kling ...` 节点相互独立。参见 [ApiGo Kling 使用手册](docs/apigo-kling.zh-CN.md)。
 
+## 通过 ApiGo 使用 Aliyun HappyWan 和 Wan 3.0 视频
+
+`BYOKey ApiGo Aliyun Video (HappyWan / Wan 3.0)` 节点通过 ApiGo Media Tasks 统一 API 使用四个 HappyWan 和 Wan 3.0 模型代码，与现有直连 Wan 节点相互独立。参见 [ApiGo Aliyun 视频使用手册](docs/apigo-wan.zh-CN.md)。
+
 ## 通用使用
 
 每个节点提供 `api_key` 和 `base_url`。根据服务商或中转的协议选择地址与模型；各 API 支持范围不同。例如 OpenAI 兼容 LLM 节点：
@@ -40,7 +44,7 @@ model:    deepseek-chat
 - 文本：OpenAI 兼容 LLM、Claude、Gemini、OpenRouter LLM、ByteDance Seed LLM。
 - 图像生成：GPT Image、Gemini Image、Flux、Stability AI、Grok、Ideogram、Recraft、Reve、Bria、Runway Text to Image。
 - 超分：Magnific、WaveSpeed。
-- 视频：Seedance 2.0 和 2.5 文生/图生、Kling 直连文生/图生与 ApiGo Kling 文生/图生/Omni、MiniMax 文生/图生、Runway 图生、Luma 文生/图生、Google Veo、Wan 文生/图生、PixVerse 文生、Vidu 文生/图生、LTXV 文生、Grok、通用 Video Gen（提交并轮询）。
+- 视频：Seedance 2.0 和 2.5 文生/图生、Kling 直连文生/图生与 ApiGo Kling 文生/图生/Omni、ApiGo Aliyun HappyWan/Wan 3.0、MiniMax 文生/图生、Runway 图生、Luma 文生/图生、Google Veo、Wan 文生/图生、PixVerse 文生、Vidu 文生/图生、LTXV 文生、Grok、通用 Video Gen（提交并轮询）。
 - 音频：ElevenLabs TTS 和 Sound Effects。
 
 ## 贡献与许可
