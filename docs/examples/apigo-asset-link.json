@@ -1,0 +1,61 @@
+{
+  "id": "95fb4474-b68b-416d-b507-0c10203fc149",
+  "revision": 0,
+  "last_node_id": 1,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "BYOKey_ApiGo_AssetLink",
+      "pos": [
+        280,
+        280
+      ],
+      "size": [
+        300,
+        150
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "url",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "expires_at",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "BYOKey_ApiGo_AssetLink"
+      },
+      "widgets_values": [
+        "PRE",
+        ""
+      ],
+      "widgets_values_named": {
+        "environment": "PRE",
+        "asset_id": ""
+      }
+    }
+  ],
+  "links": [],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.9,
+      "offset": [
+        281.1111111111111,
+        45
+      ]
+    },
+    "frontendVersion": "1.59.19"
+  },
+  "version": 0.4
+}

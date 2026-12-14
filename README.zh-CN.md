@@ -25,9 +25,13 @@ ApiGo Kling 文生、图生和 Omni 节点使用当前 ApiGo Key 可用的公开
 
 `BYOKey ApiGo Aliyun Video (HappyWan / Wan 3.0)` 节点通过 ApiGo Media Tasks 统一 API 使用四个 HappyWan 和 Wan 3.0 模型代码，与现有直连 Wan 节点相互独立。参见 [ApiGo Aliyun 视频使用手册](docs/apigo-wan.zh-CN.md)。
 
+## ApiGo 工作区素材
+
+使用 `BYOKey ApiGo Asset Link` 浏览工作区图片和视频、下载素材，或将临时链接传给兼容节点。参见 [ApiGo 素材使用手册](docs/apigo-assets.zh-CN.md)。
+
 ## 通用使用
 
-每个节点提供 `api_key` 和 `base_url`。根据服务商或中转的协议选择地址与模型；各 API 支持范围不同。例如 OpenAI 兼容 LLM 节点：
+模型节点提供 `api_key` 和 `base_url`。根据服务商或中转的协议选择地址与模型；各 API 支持范围不同。例如 OpenAI 兼容 LLM 节点：
 
 ```text
 api_key:  sk-your-key

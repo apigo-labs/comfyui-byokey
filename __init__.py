@@ -1,7 +1,7 @@
 """ComfyUI BYOKey — Bring Your Own Key API nodes.
 
 Lightweight custom nodes that call AI provider APIs DIRECTLY with your own keys,
-bypassing the ComfyOrg proxy. Every node exposes ``api_key`` + ``base_url`` text
+bypassing the ComfyOrg proxy. Model nodes expose ``api_key`` + ``base_url`` text
 inputs so it works out of the box against the real vendor host AND against any
 third-party relay. Request/response shapes and output types mirror the official
 ComfyUI API nodes (see comfy_api_nodes/ + Comfy-Org/embedded-docs).
@@ -13,6 +13,9 @@ Output types per node match the official counterparts:
   - audio -> AUDIO ({"waveform", "sample_rate"})
 """
 
+import sys
+
+from .nodes_apigo_assets import BYOKey_ApiGo_AssetLink, register_routes
 from .nodes_llm import BYOKey_LLM
 from .nodes_claude import BYOKey_Claude
 from .nodes_gemini import BYOKey_Gemini, BYOKey_GeminiImage
@@ -52,7 +55,14 @@ from .nodes_grok import BYOKey_Grok_Video
 
 from .nodes_elevenlabs import BYOKey_ElevenLabs_TTS, BYOKey_ElevenLabs_SFX
 
+WEB_DIRECTORY = "./web"
+
+_server = getattr(sys.modules.get("server"), "PromptServer", None)
+if getattr(_server, "instance", None) is not None:
+    register_routes(_server.instance.routes)
+
 NODE_CLASS_MAPPINGS = {
+    "BYOKey_ApiGo_AssetLink": BYOKey_ApiGo_AssetLink,
     # ---- Text / LLM ----
     "BYOKey_LLM": BYOKey_LLM,
     "BYOKey_Claude": BYOKey_Claude,
@@ -102,6 +112,7 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "BYOKey_ApiGo_AssetLink": "BYOKey ApiGo Asset Link",
     "BYOKey_LLM": "BYOKey LLM (OpenAI Compatible)",
     "BYOKey_Claude": "BYOKey Claude (Anthropic)",
     "BYOKey_Gemini": "BYOKey Gemini (Google)",
@@ -145,4 +156,4 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "BYOKey_ElevenLabs_SFX": "BYOKey ElevenLabs Sound Effects",
 }
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

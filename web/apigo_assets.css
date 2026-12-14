@@ -1,0 +1,50 @@
+dialog.byokey-assets {
+    width: min(560px, 94vw);
+    max-height: 90vh;
+    margin: auto;
+    padding: 20px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color, #555);
+    border-radius: 12px;
+    background: var(--comfy-menu-bg, #252525);
+    color: var(--input-text, #eee);
+    font: 14px/1.45 system-ui, sans-serif;
+    box-shadow: 0 16px 60px #0005;
+}
+.byokey-assets::backdrop { background: #0007; }
+.byokey-assets :is(header, form, footer) {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.byokey-assets header { margin-bottom: 18px; }
+.byokey-assets strong { font-size: 17px; font-weight: 600; }
+.byokey-assets header button { margin-left: auto; }
+.byokey-assets :is(small, code) { font-size: 12px; opacity: .8; }
+.byokey-assets :is(button, input, select, a) {
+    padding: 7px 12px;
+    border: 1px solid var(--border-color, #555);
+    border-radius: 7px;
+    font: inherit;
+    color: inherit;
+    background: var(--comfy-input-bg, #333);
+    cursor: pointer;
+    text-decoration: none;
+}
+.byokey-assets input { flex: 1; min-width: 100px; cursor: text; }
+.byokey-assets :is(button:enabled, a):hover { background: color-mix(in srgb, currentColor 14%, var(--comfy-input-bg, #333)); }
+.byokey-assets button:disabled { opacity: .4; cursor: default; }
+.byokey-assets [role="status"] { margin: 14px 0; overflow-wrap: anywhere; }
+.byokey-assets .asset-list { max-height: 46vh; overflow: auto; }
+.byokey-assets .asset-list button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 12px;
+    text-align: left;
+    width: 100%;
+    margin-bottom: 5px;
+}
+.byokey-assets .asset-list span { overflow-wrap: anywhere; }
+.byokey-assets .asset-list code { grid-column: 1 / -1; }
+.byokey-assets footer { margin-top: 14px; justify-content: space-between; }

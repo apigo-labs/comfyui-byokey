@@ -25,9 +25,13 @@ The ApiGo Kling text-to-video, image-to-video, and Omni nodes use a public model
 
 The `BYOKey ApiGo Aliyun Video (HappyWan / Wan 3.0)` node uses ApiGo's unified Media Tasks API for four HappyWan and Wan 3.0 model codes. It is separate from the existing direct Wan nodes. See the [ApiGo Aliyun video guide](docs/apigo-wan.md).
 
+## ApiGo workspace assets
+
+Use `BYOKey ApiGo Asset Link` to browse workspace images and videos, download them, or pass temporary links to compatible nodes. See the [ApiGo asset guide](docs/apigo-assets.md).
+
 ## General usage
 
-Each node exposes `api_key` and `base_url`. Choose a base URL and model compatible with the provider or relay; support differs by API. For example, for the OpenAI-compatible LLM node:
+Model nodes expose `api_key` and `base_url`. Choose a base URL and model compatible with the provider or relay; support differs by API. For example, for the OpenAI-compatible LLM node:
 
 ```text
 api_key:  sk-your-key
